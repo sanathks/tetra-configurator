@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<!-- Nothing may be loaded from, or sent to, any other place -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:">
+<title>Tetra configurator</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark; --bg: #fff; --fg: #1a1a1a; --dim: #5f5f5f; --line: #c4c4c4; --key: #f4f4f4; --hover: #e4e4e4; --pick: #1257b8; --pickfg: #fff; --bad: #a3150c; --badbg: #fdf0ee; --good: #17692d; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1b1b; --fg: #ececec; --dim: #a6a6a6; --line: #505050; --key: #292929; --hover: #3a3a3a; --pick: #8ab6f5; --pickfg: #10233d; --bad: #ffa79e; --badbg: #3a2220; --good: #83d698; }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 16px 24px 32px; max-width: 1080px; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+button, input, select { font: inherit; color: inherit; background: var(--key); border: 1px solid var(--line); border-radius: 5px; padding: 5px 11px; }
+input[type=checkbox], input[type=radio] { margin: 0 4px 0 0; }
+button { cursor: pointer; }
+button:hover:enabled { background: var(--hover); }
+button:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--pick); color: var(--pickfg); border-color: var(--pick); }
+:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.push { margin-left: auto; }
+#mock { background: var(--badbg); color: var(--bad); padding: 6px 12px; margin-bottom: 12px; font-weight: 600; }
+#status { font-weight: 600; }
+#status.ready { color: var(--good); }
+#status.bad { color: var(--bad); }
+#help { border: 1px solid var(--line); border-radius: 5px; padding: 10px 14px; margin-bottom: 14px; }
+#help p { margin: 0 0 6px; } #help ul { margin: 0; padding-left: 20px; }
+#help code { overflow-wrap: anywhere; }
+.tabs { margin: 0; gap: 6px; }
+.tabs button[aria-pressed=true] { background: var(--pick); color: var(--pickfg); border-color: var(--pick); }
+#board { position: relative; width: 100%; aspect-ratio: 14 / 4.25; }
+#board button { position: absolute; width: calc(100% / 14 - 5px); height: calc(100% / 4.25 - 5px); padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.15; font-size: 15px; overflow: hidden; }
+#board button:disabled { opacity: 1; }
+#board small { font-size: 11px; }
+#board .long { font-size: 13px; }
+#board small { color: var(--dim); }
+#board .dim { color: var(--dim); }
+#board .chosen, #board .chosen:hover { background: var(--pick); color: var(--pickfg); border-color: var(--pick); }
+#board .chosen small, #board .chosen .dim { color: inherit; }
+.note { color: var(--dim); font-size: 13px; margin: 6px 0 14px; }
+#message { white-space: pre-wrap; min-height: 22px; margin-bottom: 10px; }
+#message.bad { color: var(--bad); }
+.group { border-top: 1px solid var(--line); padding: 14px 0 10px; }
+.group .note { margin: 0 0 8px; }
+.row { display: grid; grid-template-columns: 330px 330px 1fr; gap: 4px 16px; align-items: center; min-height: 38px; }
+.control { display: flex; align-items: center; gap: 8px; }
+.control input[type=range] { padding: 0; }
+.control > input[type=range] { width: 100%; }
+#saveBar button:not(.main) { color: var(--fg); }
+.control input[type=number] { width: 90px; }
+.control input[type=color] { width: 60px; height: 30px; padding: 2px; }
+.control label { display: flex; align-items: center; gap: 8px; }
+.dim { color: var(--dim); font-size: 13px; }
+.group ul { margin: 0; padding-left: 20px; } .group li { margin-bottom: 8px; } .group li button { padding: 1px 8px; font-size: 13px; }
+#trackball table { width: 100%; font-size: 15px; } #trackball td output { font-size: 12px; color: var(--dim); }
+#trackball td .control input[type=range] { width: 130px; }
+.found { outline: 3px solid var(--pick); outline-offset: 2px; }
+.described { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+#groups .described button { min-width: 110px; }
+#groups .note { margin: 0 0 6px; }
+#saveBar.unsaved { background: var(--badbg); color: var(--bad); font-weight: 600; padding: 6px 12px; border-radius: 5px; }
+section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+#picker h3 { font-size: 13px; margin: 10px 0 4px; color: var(--dim); font-weight: 600; }
+#groups { max-height: 340px; overflow-y: auto; border: 1px solid var(--line); border-radius: 5px; padding: 0 10px 10px; }
+#groups button { margin: 0 4px 4px 0; padding: 4px 9px; min-width: 34px; }
+label { white-space: nowrap; }
+#hex { width: 90px; } #search { width: 220px; }
+#log { height: 230px; overflow: auto; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 5px; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+dialog { max-width: 640px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 18px 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+dialog .bar { justify-content: flex-end; margin: 16px 0 0; }
+#dialogBody { max-height: 55vh; overflow-y: auto; }
+#dialogBody p { margin: 0 0 8px; white-space: pre-wrap; }
+.warn { color: var(--bad); }
+table { border-collapse: collapse; font-size: 14px; } td, th { text-align: left; padding: 3px 14px 3px 0; border-bottom: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div id="mock" hidden>MOCK: this is a pretend keyboard for testing. Nothing here reaches the real one.</div>
+<div class="bar">
+  <h1>Tetra configurator</h1>
+  <span id="status" role="status">Starting</span>
+  <button id="connect" class="main push" hidden>Connect</button>
+</div>
+<div id="help" hidden></div>
+
+<div class="bar" id="nav">
+  <div id="sections" class="bar tabs"><button value="keys">Keys</button><button value="trackball">Trackball</button><button value="display">Display</button></div>
+  <button id="export" class="push">Export</button>
+  <button id="import">Import</button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</div>
+<div class="bar" id="saveBar">
+  <span id="unsaved"></span>
+  <button id="save" class="push">Save to keyboard</button>
+  <button id="defaults">Defaults</button>
+</div>
+<div id="message" role="status"></div>
+
+<div id="noSettings" hidden></div>
+<div id="trackball" hidden></div>
+<div id="display" hidden></div>
+<div id="keys">
+<div class="bar">
+  <div id="tabs" class="bar tabs"></div>
+  <button id="reset" class="push">Reset to standard</button>
+</div>
+<div id="board"></div>
+<p class="note">▽ transparent: uses the key of the layer below. "none": does nothing. Changes are stored in the keyboard at once.</p>
+
+<section id="picker" hidden>
+  <h2 id="editing"></h2>
+  <div class="bar" id="kinds">
+    <label><input type="radio" name="kind" value="plain" checked>Plain key</label>
+    <label><input type="radio" name="kind" value="mods">Key with modifiers</label>
+    <label><input type="radio" name="kind" value="modtap">Tap: key, hold: modifiers</label>
+    <label><input type="radio" name="kind" value="layertap">Tap: key, hold: layer</label>
+  </div>
+  <div class="bar" id="modChoice" hidden>
+    <label><input type="checkbox" value="1">Ctrl</label>
+    <label><input type="checkbox" value="2">Shift</label>
+    <label><input type="checkbox" value="4">Alt</label>
+    <label><input type="checkbox" value="8">Gui</label>
+    <select id="side" aria-label="Which side's modifiers"><option value="">left-hand</option><option value="right">right-hand</option></select>
+    <span id="modHint" class="warn">Tick at least one modifier first.</span>
+  </div>
+  <div class="bar" id="layerChoice" hidden><label>Layer while held <select id="layer"></select></label></div>
+  <div class="bar">
+    <input id="search" type="search" placeholder="Search keys" aria-label="Search keys">
+    <form id="hexForm" class="bar push" style="margin-bottom:0">
+      <label>Raw code <input id="hex" placeholder="0x0014" autocomplete="off" spellcheck="false"></label>
+      <button>Assign code</button>
+    </form>
+  </div>
+  <div id="groups"></div>
+</section>
+</div>
+
+<section>
+  <div class="bar" style="margin-bottom:8px"><h2 style="margin:0">Log</h2><button id="copy" class="push">Copy log</button></div>
+  <pre id="log" tabindex="0"></pre>
+</section>
+
+<dialog id="dialog">
+  <h2 id="dialogTitle"></h2>
+  <div id="dialogBody"></div>
+  <form method="dialog" class="bar"><button value="no" autofocus>Cancel</button><button value="yes" class="main" id="dialogOk"></button></form>
+</dialog>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="settings.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

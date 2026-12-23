@@ -1,0 +1,2 @@
+# Lets the logged-in user's browser (usevia.app) talk to the Tetra keyboard
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="feed", ATTRS{idProduct}=="7e72", TAG+="uaccess"
